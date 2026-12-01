@@ -1,6 +1,6 @@
 # Wishly — frontend
 
-Lista de desejos em Flutter. A interface está em português do Brasil e funciona no navegador (layout largo e estreito). Os projetos Android e iOS já estão neste repositório, para `flutter build apk` e `flutter build ios`.
+Lista de desejos em Flutter. A interface está em português do Brasil e é o futuro app nativo para a Play Store e a App Store (layout largo e estreito). O site para navegador agora é o `wishly-web`; o Flutter Web deixou de ser publicado e a pasta `web/` foi removida. Os projetos Android e iOS já estão neste repositório, para `flutter build apk` e `flutter build ios`.
 
 A foto e o preço não são buscados no navegador — isso esbarraria em CORS. O app fala com a [API](https://github.com/cesarwillemberg/wishly-core-api).
 
@@ -17,24 +17,21 @@ flutter run -d chrome --dart-define=API_BASE=http://127.0.0.1:47231
 
 | Where | `API_BASE` |
 | --- | --- |
-| `flutter run` / `flutter build web` talking to a separate API | `http://127.0.0.1:47231` |
-| Web build served by the API itself | leave it unset. On the web, an empty value uses the page origin |
+| `flutter run` talking to a separate API | `http://127.0.0.1:47231` |
 | Android emulator | `http://10.0.2.2:47231` |
 | Phone on the same Wi-Fi | `http://<ip-da-máquina>:47231` |
 | iOS / Android release | the public URL of the API |
 
 ```bash
 flutter test
-flutter build web --wasm --pwa-strategy=none --dart-define=API_BASE=http://127.0.0.1:47231
 flutter build apk --dart-define=API_BASE=https://seu-servidor.example
 flutter build ios --dart-define=API_BASE=https://seu-servidor.example
 ```
 
 `flutter build ios` needs a Mac. The `ios/` and `android/` projects are already here. Android release builds have `INTERNET`. iOS allows local network HTTP (`NSAllowsLocalNetworking`); a production API should be HTTPS.
 
-To serve the web build from the API, point `QUERO_WEB_DIR` at `build/web` and leave `API_BASE` unset for that build.
 
-The web app uses hash routes so a refresh on GitHub Pages still opens the page. The share button copies a short link such as `https://lista-desejos-backend.onrender.com/s/Ab12cde`, which opens `https://cesarwillemberg.github.io/wishly-mobile/#/l/Ab12cde`. Older long tokens still open. On a phone, **Enviar** uses the system share sheet when the browser allows it.
+The share button copies a short link such as `https://lista-desejos-backend.onrender.com/s/Ab12cde`, which opens the list on the new site (`https://wishly-web-sigma.vercel.app/l/Ab12cde`) or, with the app installed, the app. Older long tokens still open. On a phone, **Enviar** uses the system share sheet.
 
 Android App Links and iOS Universal Links use `https://lista-desejos-backend.onrender.com/s/…`. The custom scheme `wishly://s/{code}` is the fallback. The Android package is `com.wishly.app`. Set `ANDROID_SHA256_FINGERPRINTS` and `IOS_APP_ID` on the API before the store builds can claim those links.
 
@@ -58,14 +55,10 @@ If the store blocks the read, the item is still saved, the photo is a placeholde
 
 ## GitHub Pages
 
-`.github/workflows/pages.yml` builds Flutter web with WebAssembly and deploys it. Browsers that cannot run it load the CanvasKit JavaScript build automatically. `web/index.html` shows the Wishly wordmark while that download finishes. `web/sw.js` caches the shell so a repeat visit does not wait out GitHub Pages' `max-age=600`.
+The old address `https://cesarwillemberg.github.io/wishly-mobile/` only redirects to the new site (`https://wishly-web-sigma.vercel.app`). `.github/workflows/pages.yml` publishes the `pages-redirect/` folder and nothing else; it does not build Flutter.
 
-- Base path: `--base-href /wishly-mobile/`
-- API origin: `--dart-define=API_BASE=...` from the repository variable `API_BASE`, or the secret `API_BASE` if the variable is empty
-- `web/manifest.json` is a standalone PWA (`start_url` and `scope` `./`, maskable icons) so a phone can use **Add to Home Screen** / **Adicionar à tela inicial**
-
-The public URL, once Pages is enabled, is:
-
-`https://cesarwillemberg.github.io/wishly-mobile/`
+- `pages-redirect/redirect.js` keeps the route: `#/l/abc`, `#/c/abc`, `#/list/id`, `#/compartilhar?url=...` and the old share-target query (`?url=&text=&title=`) all reach the matching page of the new site. Test it with `node --test pages-redirect/redirect.test.mjs`.
+- It also removes the old Flutter service worker and the Wishly/Flutter caches. `flutter_service_worker.js` is the one-shot cleanup for browsers stuck on the old cache-first worker.
+- Short links (`/s/{code}`) stay on the API host and now open the new site.
 
 Outfit and Fraunces are under the SIL Open Font License. See `assets/fonts/OFL-Outfit.txt` and `assets/fonts/OFL-Fraunces.txt`.
