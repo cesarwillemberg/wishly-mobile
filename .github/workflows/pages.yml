@@ -1,71 +1,41 @@
 name: Deploy to GitHub Pages
-
+# The Flutter Web app is no longer published. The old address only redirects to the new site
+# (wishly-web) and clears what the old app left in the browser. See pages-redirect/.
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
   pages: write
   id-token: write
-
 concurrency:
   group: pages
   cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Resolve API base URL
-        env:
-          API_BASE_VAR: ${{ vars.API_BASE }}
-          API_BASE_SECRET: ${{ secrets.API_BASE }}
-        run: |
-          if [ -n "$API_BASE_VAR" ]; then
-            echo "API_BASE=$API_BASE_VAR" >> "$GITHUB_ENV"
-          elif [ -n "$API_BASE_SECRET" ]; then
-            echo "API_BASE=$API_BASE_SECRET" >> "$GITHUB_ENV"
-          else
-            echo "::error::Set repository variable API_BASE (or secret API_BASE) to the Render URL, for example https://lista-desejos-api.onrender.com"
-            exit 1
-          fi
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Build web
-        run: |
-          BUILD_ID="${GITHUB_SHA}"
-          flutter build web --release --wasm --pwa-strategy=none \
-            --base-href /wishly-mobile/ \
-            --dart-define=API_BASE="${API_BASE}" \
-            --dart-define=WISHLY_BUILD="${BUILD_ID}"
-          python3 -c 'import json,os,pathlib; pathlib.Path("build/web/version.json").write_text(json.dumps({"build": os.environ["BUILD_ID"]}) + "\n")'
-          cp web/flutter_service_worker.js build/web/flutter_service_worker.js
+      - name: Test the redirect
+        run: node --test pages-redirect/redirect.test.mjs
+      - name: Assemble the redirect site
         env:
           BUILD_ID: ${{ github.sha }}
-
-      - name: Pages extras
         run: |
-          cp build/web/index.html build/web/404.html
-          touch build/web/.nojekyll
-
+          mkdir -p _site
+          cp pages-redirect/index.html pages-redirect/redirect.js pages-redirect/flutter_service_worker.js _site/
+          # Any other old path (GitHub Pages serves 404.html for them) ends up on the same redirect.
+          cp pages-redirect/index.html _site/404.html
+          # An old tab that still polls version.json sees a new build, offers the update, and reloads
+          # into the redirect.
+          python3 -c 'import json,os,pathlib; pathlib.Path("_site/version.json").write_text(json.dumps({"build": os.environ["BUILD_ID"]}) + "\n")'
+          touch _site/.nojekyll
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: build/web
-
+          path: _site
   deploy:
     needs: build
     runs-on: ubuntu-latest
