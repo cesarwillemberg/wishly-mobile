@@ -24,9 +24,25 @@ async function request(path, options = {}) {
   if (options.body) headers["content-type"] = "application/json";
   const response = await fetch(`${base}${path}`, { ...options, headers });
   const text = await response.text();
-  const data = text ? JSON.parse(text) : {};
+  let data = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    // A proxy or bot check can answer with HTML instead of JSON.
+    throw new Error("A Wishly não respondeu como esperado. Tente de novo em instantes.");
+  }
+  if (response.status === 401 && state.token) {
+    await storage.local.remove(["token", "email"]);
+    showLogin();
+    throw new Error("Sua sessão expirou. Entre de novo.");
+  }
   if (!response.ok) throw new Error(data.detail || "Não foi possível falar com a Wishly.");
   return data;
+}
+
+function showLogin() {
+  addForm.hidden = true;
+  loginForm.hidden = false;
 }
 
 async function fillTab() {
@@ -39,7 +55,8 @@ async function fillTab() {
 async function showLists() {
   const lists = await request("/api/lists");
   listSelect.replaceChildren();
-  for (const list of lists.lists || []) {
+  // Viewers cannot add items, so their lists would only produce a 403.
+  for (const list of (lists.lists || []).filter((item) => item.role !== "viewer")) {
     const option = document.createElement("option");
     option.value = list.id;
     option.textContent = list.name;
@@ -95,8 +112,7 @@ addForm.addEventListener("submit", async (event) => {
 
 document.querySelector("#logout").addEventListener("click", async () => {
   await storage.local.remove(["token", "email"]);
-  addForm.hidden = true;
-  loginForm.hidden = false;
+  showLogin();
 });
 
 saved().then(async (state) => {
