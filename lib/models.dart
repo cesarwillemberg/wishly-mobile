@@ -362,6 +362,99 @@ class ListMember {
   }
 }
 
+/// Individual invitation sent to an address that has no account yet.
+class EmailInvite {
+  const EmailInvite({
+    required this.id,
+    required this.email,
+    required this.role,
+    required this.status,
+    this.expiresAt,
+    this.createdAt,
+  });
+
+  final String id;
+  final String email;
+  final String role;
+
+  /// `pending` or `failed` (delivery failed and the invite can be resent or cancelled).
+  final String status;
+  final DateTime? expiresAt;
+  final DateTime? createdAt;
+
+  bool get failed => status == 'failed';
+
+  factory EmailInvite.fromJson(Map<String, dynamic> json) {
+    return EmailInvite(
+      id: json['id'] as String,
+      email: (json['email'] as String?) ?? '',
+      role: json['role'] == 'editor' ? 'editor' : 'viewer',
+      status: json['status'] == 'failed' ? 'failed' : 'pending',
+      expiresAt: DateTime.tryParse((json['expires_at'] as String?) ?? ''),
+      createdAt: DateTime.tryParse((json['created_at'] as String?) ?? ''),
+    );
+  }
+}
+
+/// Result of `POST /api/lists/{id}/email-invites`: an existing account is added as a member right away,
+/// any other address gets an individual invitation.
+class EmailInviteResult {
+  const EmailInviteResult.member(this.members) : invite = null;
+  const EmailInviteResult.invite(this.invite) : members = null;
+
+  final List<ListMember>? members;
+  final EmailInvite? invite;
+
+  bool get addedMember => members != null;
+
+  factory EmailInviteResult.fromJson(Map<String, dynamic> json) {
+    switch (json['kind']) {
+      case 'member':
+        final raw = json['members'];
+        if (raw is! List) throw const FormatException('members');
+        return EmailInviteResult.member([
+          for (final entry in raw)
+            if (entry is Map) ListMember.fromJson(Map<String, dynamic>.from(entry)),
+        ]);
+      case 'invite':
+        final raw = json['invite'];
+        if (raw is! Map) throw const FormatException('invite');
+        return EmailInviteResult.invite(EmailInvite.fromJson(Map<String, dynamic>.from(raw)));
+    }
+    throw const FormatException('kind');
+  }
+}
+
+/// Public preview of an invite token. Never carries the invited e-mail address.
+class InvitePreview {
+  const InvitePreview({
+    required this.kind,
+    required this.listId,
+    required this.listName,
+    required this.role,
+    this.expiresAt,
+  });
+
+  /// `link` (generic role link) or `email` (individual invitation).
+  final String kind;
+  final String listId;
+  final String listName;
+  final String role;
+  final DateTime? expiresAt;
+
+  bool get isEmailInvite => kind == 'email';
+
+  factory InvitePreview.fromJson(Map<String, dynamic> json) {
+    return InvitePreview(
+      kind: json['kind'] == 'email' ? 'email' : 'link',
+      listId: json['list_id'] as String,
+      listName: (json['list_name'] as String?) ?? '',
+      role: json['role'] == 'editor' ? 'editor' : 'viewer',
+      expiresAt: DateTime.tryParse((json['expires_at'] as String?) ?? ''),
+    );
+  }
+}
+
 String roleLabel(String role) {
   switch (role) {
     case 'owner':

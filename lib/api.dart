@@ -191,6 +191,53 @@ class QueroApi {
     return _memberList(_jsonMap(response)['members']);
   }
 
+  /// Existing accounts are added as members; other addresses receive an individual e-mail invitation.
+  Future<EmailInviteResult> sendEmailInvite(String listId, String email, String role) async {
+    final response = await _send('POST', '/api/lists/$listId/email-invites', {'email': email, 'role': role});
+    return _parsed(() => EmailInviteResult.fromJson(_jsonMap(response)));
+  }
+
+  Future<List<EmailInvite>> emailInvites(String listId) async {
+    final response = await _send('GET', '/api/lists/$listId/email-invites');
+    return _parsed(() {
+      final raw = _jsonMap(response)['invites'];
+      if (raw is! List) return const <EmailInvite>[];
+      return [
+        for (final entry in raw)
+          if (entry is Map) EmailInvite.fromJson(Map<String, dynamic>.from(entry)),
+      ];
+    });
+  }
+
+  Future<EmailInvite> resendEmailInvite(String listId, String inviteId) async {
+    final response = await _send('POST', '/api/lists/$listId/email-invites/${Uri.encodeComponent(inviteId)}/resend');
+    return _parsed(() {
+      final raw = _jsonMap(response)['invite'];
+      if (raw is! Map) throw const FormatException('invite');
+      return EmailInvite.fromJson(Map<String, dynamic>.from(raw));
+    });
+  }
+
+  Future<void> cancelEmailInvite(String listId, String inviteId) async {
+    await _send('DELETE', '/api/lists/$listId/email-invites/${Uri.encodeComponent(inviteId)}');
+  }
+
+  /// Public preview for both generic role links and individual e-mail invitations.
+  Future<InvitePreview> previewInvite(String token) async {
+    final response = await _send('GET', '/api/invites/${Uri.encodeComponent(token)}/preview');
+    return _parsed(() => InvitePreview.fromJson(_jsonMap(response)));
+  }
+
+  T _parsed<T>(T Function() build) {
+    try {
+      return build();
+    } on FormatException {
+      throw ApiException('Resposta inesperada do servidor.');
+    } on TypeError {
+      throw ApiException('Resposta inesperada do servidor.');
+    }
+  }
+
   Future<List<ListMember>> changeMemberRole(String listId, String userId, String role) async {
     final response = await _send('PATCH', '/api/lists/$listId/members/$userId', {'role': role});
     return _memberList(_jsonMap(response)['members']);
