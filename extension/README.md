@@ -22,4 +22,10 @@ Isso cria `wishly-extension.zip` nesta pasta.
 
 ## iPhone
 
-O iOS não instala esta extensão. Na página da Wishly, em **Adicionar da web** (`#/compartilhar`), há um marcador para colar na barra de favoritos. Ele abre a Wishly com o link da página atual.
+O iOS não instala esta extensão. No site novo (`https://wishly-web-sigma.vercel.app/compartilhar`, **Adicionar da web**), há um código para colar como endereço de um favorito. Ele abre a Wishly com o link da página atual. Os favoritos antigos, criados na versão do GitHub Pages, continuam funcionando enquanto o site antigo existir e depois redirecionam para o site novo.
+
+No Android, o site novo também aparece na folha de compartilhar depois de instalado como app.
+
+## O que a extensão usa
+
+A extensão fala direto com a API (`/api/auth/login`, `/api/lists`, `/api/lists/{id}/items`) e não depende do site. Mudar o endereço do site não exige atualizá-la; só uma mudança no endereço da API exige, em `popup.html` e em `host_permissions` no `manifest.json`.
