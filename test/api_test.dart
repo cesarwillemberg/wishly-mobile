@@ -170,4 +170,60 @@ void main() {
     expect(seen.single.path, '/api/invites/email-token/accept');
     expect(list.id, 'list-1');
   });
+
+  test('cria subcategoria dentro de uma categoria pai e lê o parent_id', () async {
+    final seen = <_Seen>[];
+    final api = _api(seen, (_) {
+      return _json({'id': 'mouse', 'list_id': 'list-1', 'parent_id': 'perifericos', 'name': 'Mouse', 'position': 1}, 201);
+    });
+
+    final created = await api.createCategory('list-1', 'Mouse', parentId: 'perifericos');
+    await api.createCategory('list-1', 'Casa');
+
+    expect(seen.first.path, '/api/lists/list-1/categories');
+    expect(jsonDecode(seen.first.body!), {'name': 'Mouse', 'parent_id': 'perifericos'});
+    expect(jsonDecode(seen.last.body!), {'name': 'Casa'});
+    expect(created.parentId, 'perifericos');
+  });
+
+  test('move categoria para outro pai ou para o nível principal', () async {
+    final seen = <_Seen>[];
+    final api = _api(seen, (_) => _json({'id': 'mouse', 'name': 'Mouse', 'position': 3, 'parent_id': null}));
+
+    final moved = await api.moveCategory('mouse', null);
+    await api.moveCategory('mouse', 'perifericos');
+
+    expect(seen.first.method, 'PATCH');
+    expect(seen.first.path, '/api/categories/mouse');
+    expect(jsonDecode(seen.first.body!), {'parent_id': null});
+    expect(jsonDecode(seen.last.body!), {'parent_id': 'perifericos'});
+    expect(moved.parentId, isNull);
+  });
+
+  test('ordena um nível de categorias e mantém o modo antigo com todos os ids', () async {
+    final seen = <_Seen>[];
+    final api = _api(seen, (_) {
+      return _json({
+        'categories': [
+          {'id': 'teclado', 'name': 'Teclado', 'position': 1, 'parent_id': 'perifericos'},
+          {'id': 'perifericos', 'name': 'Periféricos', 'position': 0},
+        ],
+      });
+    });
+
+    final level = await api.reorderCategoryLevel('list-1', 'perifericos', ['teclado']);
+    await api.reorderCategories('list-1', ['perifericos', 'teclado']);
+
+    expect(seen.first.path, '/api/lists/list-1/categories/reorder');
+    expect(jsonDecode(seen.first.body!), {
+      'parent_id': 'perifericos',
+      'ids': ['teclado'],
+    });
+    expect(jsonDecode(seen.last.body!), {
+      'ids': ['perifericos', 'teclado'],
+    });
+    expect([for (final category in level) category.id], ['perifericos', 'teclado']);
+    expect(level.last.parentId, 'perifericos');
+    expect(level.first.parentId, isNull);
+  });
 }

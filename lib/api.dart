@@ -257,8 +257,16 @@ class QueroApi {
     return WishItem.fromJson(_jsonMap(response));
   }
 
-  Future<WishCategory> createCategory(String listId, String name) async {
-    final response = await _send('POST', '/api/lists/$listId/categories', {'name': name});
+  /// Creates a category at the top level, or inside [parentId] (up to five levels).
+  Future<WishCategory> createCategory(String listId, String name, {String? parentId}) async {
+    final response = await _send('POST', '/api/lists/$listId/categories', {'name': name, 'parent_id': ?parentId});
+    return WishCategory.fromJson(_jsonMap(response));
+  }
+
+  /// Moves a category inside [parentId], or to the top level when it is null.
+  /// Its subcategories and items move with it.
+  Future<WishCategory> moveCategory(String id, String? parentId) async {
+    final response = await _send('PATCH', '/api/categories/$id', {'parent_id': parentId});
     return WishCategory.fromJson(_jsonMap(response));
   }
 
@@ -271,8 +279,15 @@ class QueroApi {
     await _send('DELETE', '/api/categories/$id');
   }
 
+  /// Orders every category of the list at once (the flat order the app uses).
   Future<List<WishCategory>> reorderCategories(String listId, List<String> ids) async {
     final response = await _send('POST', '/api/lists/$listId/categories/reorder', {'ids': ids});
+    return _categories(_jsonMap(response)['categories']);
+  }
+
+  /// Orders one level: exactly the subcategories of [parentId], or the top level when it is null.
+  Future<List<WishCategory>> reorderCategoryLevel(String listId, String? parentId, List<String> ids) async {
+    final response = await _send('POST', '/api/lists/$listId/categories/reorder', {'parent_id': parentId, 'ids': ids});
     return _categories(_jsonMap(response)['categories']);
   }
 

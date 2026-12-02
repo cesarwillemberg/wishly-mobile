@@ -218,17 +218,22 @@ class MoneyTotal {
 }
 
 class WishCategory {
-  const WishCategory({required this.id, required this.name, required this.position});
+  const WishCategory({required this.id, required this.name, required this.position, this.parentId});
 
   final String id;
   final String name;
   final int position;
+
+  /// Parent category on the same list, or null at the top level. The app still
+  /// shows categories flat; the web site shows them nested.
+  final String? parentId;
 
   factory WishCategory.fromJson(Map<String, dynamic> json) {
     return WishCategory(
       id: json['id'] as String,
       name: json['name'] as String,
       position: (json['position'] as num?)?.toInt() ?? 0,
+      parentId: json['parent_id'] as String?,
     );
   }
 }
