@@ -9,11 +9,12 @@ A foto e o preço não são buscados no navegador — isso esbarraria em CORS. O
 Flutter 3.24 or newer (developed on 3.50). Start the API first, on port 47231.
 
 ```bash
+cp .env.example .env        # PowerShell: Copy-Item .env.example .env
 flutter pub get
-flutter run -d chrome --dart-define=API_BASE=http://127.0.0.1:47231
+flutter run --dart-define-from-file=.env
 ```
 
-`API_BASE` is the origin of the API, without a trailing slash.
+`API_BASE` is the origin of the API, without a trailing slash. Set it in `.env`, which git ignores; `.env.example` (empty values) is the only one committed. Empty, the app uses `http://127.0.0.1:47231`. `--dart-define=API_BASE=...` still works, and the values are compiled into the app, so never put a secret in `.env`.
 
 | Where | `API_BASE` |
 | --- | --- |
